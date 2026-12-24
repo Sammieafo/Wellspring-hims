@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Pharmacy | WellSpring HIMS{% endblock %}
+{% block page_title %}Pharmacy & Inventory Management{% endblock %}
+
+{% block content %}
+<!-- Pending Prescriptions Queue -->
+<div class="card mb-4">
+    <div class="card-header bg-white border-0 pt-3 px-4 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-hourglass-split text-warning me-2"></i>Pending Prescriptions
+            <span class="badge bg-warning text-dark ms-1">{{ pending_rx|length }}</span>
+        </h6>
+    </div>
+    <div class="card-body px-4 pb-4">
+        {% if pending_rx %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light text-muted text-uppercase">
+                    <tr>
+                        <th>Patient</th>
+                        <th>Diagnosis / Doctor</th>
+                        <th>Medication</th>
+                        <th>Dosage Instructions</th>
+                        <th>Qty Needed</th>
+                        <th>In Stock</th>
+                        {% if session.get('role') in ('admin', 'pharmacist') %}
+                        <th class="text-end">Action</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rx in pending_rx %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('patient_detail', patient_id=rx.patient_id) }}"
+                               class="fw-semibold text-decoration-none text-dark">
+                                {{ rx.patient_name }}
+                            </a>
+                            <div class="text-muted">{{ rx.patient_code }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ rx.diagnosis }}</div>
+                            <div class="text-muted">{{ rx.doctor_name }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ rx.drug_name }}</div>
+                            <div class="text-muted">{{ rx.dosage_form }}</div>
+                        </td>
+                        <td>{{ rx.dosage_instructions }}</td>
+                        <td class="fw-bold">{{ rx.qty }}</td>
+                        <td>
+                            {% if rx.stock_qty < rx.qty %}
+                                <span class="badge bg-danger">{{ rx.stock_qty }} (Low)</span>
+                            {% else %}
+                                <span class="badge bg-success bg-opacity-10 text-success">{{ rx.stock_qty }}</span>
+                            {% endif %}
+                        </td>
+                        {% if session.get('role') in ('admin', 'pharmacist') %}
+                        <td class="text-end text-nowrap">
+                            {% if rx.stock_qty < rx.qty %}
+                                <button type="button" class="btn btn-sm btn-outline-danger" disabled>
+                                    Restock First
+                                </button>
+                            {% else %}
+                                <form method="POST"
+                                      action="{{ url_for('dispense_prescription', prescription_id=rx.prescription_id) }}"
+                                      class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="bi bi-check2-circle me-1"></i>Dispense
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-4">
+            <i class="bi bi-check-circle text-success fs-2 d-block mb-2"></i>
+            No pending prescriptions waiting to be dispensed.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Add New Medication Form (Admin & Pharmacist) -->
+    {% if session.get('role') in ('admin', 'pharmacist') %}
+    <div class="col-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-plus-square text-primary me-2"></i>Add New Medication
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <form method="POST" action="{{ url_for('add_medication') }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label small fw-semibold">Medication Name *</label>
+                        <input type="text" class="form-control" id="name" name="name"
+                               placeholder="e.g. Paracetamol 500mg" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="dosage_form" class="form-label small fw-semibold">Dosage Form *</label>
+                        <input type="text" class="form-control" id="dosage_form" name="dosage_form"
+                               placeholder="e.g. Tablet, Capsule, Syrup" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label for="stock_qty" class="form-label small fw-semibold">Opening Stock *</label>
+                            <input type="number" class="form-control" id="stock_qty" name="stock_qty"
+                                   min="0" value="0" required>
+                        </div>
+                        <div class="col-6">
+                            <label for="reorder_level" class="form-label small fw-semibold">Reorder Level *</label>
+                            <input type="number" class="form-control" id="reorder_level" name="reorder_level"
+                                   min="0" value="15" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i> Add Medication
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Inventory Table -->
+    <div class="col-12 {% if session.get('role') in ('admin', 'pharmacist') %}col-lg-8{% endif %}">
+        <div class="card h-100">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-boxes text-primary me-2"></i>Medication Inventory
+                    <span class="badge bg-light text-dark ms-1">{{ medications|length }}</span>
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                {% if medications %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-muted text-uppercase">
+                            <tr>
+                                <th>Medication</th>
+                                <th>Form</th>
+                                <th>Stock</th>
+                                <th>Reorder At</th>
+                                <th>Status</th>
+                                {% if session.get('role') in ('admin', 'pharmacist') %}
+                                <th class="text-end">Restock</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for med in medications %}
+                            <tr>
+                                <td class="fw-semibold">{{ med.name }}</td>
+                                <td class="text-muted">{{ med.dosage_form }}</td>
+                                <td class="fw-bold">{{ med.stock_qty }}</td>
+                                <td class="text-muted">{{ med.reorder_level }}</td>
+                                <td>
+                                    {% if med.stock_qty <= med.reorder_level %}
+                                        <span class="badge bg-danger">Low Stock</span>
+                                    {% else %}
+                                        <span class="badge bg-success">In Stock</span>
+                                    {% endif %}
+                                </td>
+                                {% if session.get('role') in ('admin', 'pharmacist') %}
+                                <td class="text-end">
+                                    <form method="POST"
+                                          action="{{ url_for('restock_medication', drug_id=med.drug_id) }}"
+                                          class="d-inline-flex align-items-center justify-content-end gap-1">
+                                        <input type="number" class="form-control form-control-sm"
+                                               name="add_qty" min="1" placeholder="+Qty"
+                                               style="width: 72px;" required>
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                            Add
+                                        </button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No medications in inventory yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recently Dispensed History -->
+<div class="card">
+    <div class="card-header bg-white border-0 pt-3 px-4">
+        <h6 class="fw-bold mb-0">
+            <i class="bi bi-clock-history text-success me-2"></i>Recently Dispensed Prescriptions
+            <span class="badge bg-light text-dark ms-1">{{ dispensed_rx|length }}</span>
+        </h6>
+    </div>
+    <div class="card-body px-4 pb-4">
+        {% if dispensed_rx %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light text-muted text-uppercase">
+                    <tr>
+                        <th>Dispensed At</th>
+                        <th>Patient</th>
+                        <th>Medication</th>
+                        <th>Dosage Instructions</th>
+                        <th>Qty</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rx in dispensed_rx %}
+                    <tr>
+                        <td class="text-nowrap text-muted">{{ rx.dispensed_at or '—' }}</td>
+                        <td>
+                            <a href="{{ url_for('patient_detail', patient_id=rx.patient_id) }}"
+                               class="fw-semibold text-decoration-none text-dark">
+                                {{ rx.patient_name }}
+                            </a>
+                            <div class="text-muted">{{ rx.patient_code }}</div>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ rx.drug_name }}</div>
+                            <div class="text-muted">{{ rx.dosage_form }}</div>
+                        </td>
+                        <td>{{ rx.dosage_instructions }}</td>
+                        <td class="fw-bold">{{ rx.qty }}</td>
+                        <td><span class="badge bg-success">Dispensed</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No prescriptions have been dispensed yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

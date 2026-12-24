@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}{{ patient.full_name }} | WellSpring HIMS{% endblock %}
+{% block page_title %}Patient Profile{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a href="{{ url_for('patients') }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> Back to Patients
+    </a>
+    {% if session.get('role') in ('admin', 'receptionist') %}
+    <a href="{{ url_for('appointments', patient_id=patient.patient_id) }}" class="btn btn-sm btn-success">
+        <i class="bi bi-calendar-plus me-1"></i> Book Appointment
+    </a>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Patient Info & Edit Form -->
+    <div class="col-12 col-lg-4">
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="bi bi-person-vcard fs-3 text-primary"></i>
+                    </div>
+                    <div>
+                        <span class="badge bg-primary bg-opacity-10 text-primary mb-1">{{ patient.patient_code }}</span>
+                        <h5 class="fw-bold mb-0">{{ patient.full_name }}</h5>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <div class="small">
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Gender</span>
+                        <span class="fw-semibold">{{ patient.gender }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Date of Birth</span>
+                        <span class="fw-semibold">{{ patient.dob }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Phone</span>
+                        <span class="fw-semibold">{{ patient.phone }}</span>
+                    </div>
+                    <div class="py-1">
+                        <div class="text-muted mb-1">Address</div>
+                        <div class="fw-semibold">{{ patient.address or 'Not provided' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if session.get('role') in ('admin', 'receptionist') %}
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-pencil-square text-primary me-2"></i>Edit Patient Details
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <form method="POST" action="{{ url_for('edit_patient', patient_id=patient.patient_id) }}">
+                    <div class="mb-2">
+                        <label for="full_name" class="form-label small fw-semibold">Full Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="full_name"
+                               name="full_name" value="{{ patient.full_name }}" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label for="dob" class="form-label small fw-semibold">Date of Birth *</label>
+                            <input type="date" class="form-control form-control-sm" id="dob"
+                                   name="dob" value="{{ patient.dob }}" required>
+                        </div>
+                        <div class="col-5">
+                            <label for="gender" class="form-label small fw-semibold">Gender *</label>
+                            <select class="form-select form-select-sm" id="gender" name="gender" required>
+                                <option value="Male" {% if patient.gender == 'Male' %}selected{% endif %}>Male</option>
+                                <option value="Female" {% if patient.gender == 'Female' %}selected{% endif %}>Female</option>
+                                <option value="Other" {% if patient.gender == 'Other' %}selected{% endif %}>Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label for="phone" class="form-label small fw-semibold">Phone *</label>
+                        <input type="text" class="form-control form-control-sm" id="phone"
+                               name="phone" value="{{ patient.phone }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="address" class="form-label small fw-semibold">Address</label>
+                        <textarea class="form-control form-control-sm" id="address"
+                                  name="address" rows="2">{{ patient.address or '' }}</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                        <i class="bi bi-save me-1"></i> Save Changes
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: History -->
+    <div class="col-12 col-lg-8">
+        <!-- Appointments -->
+        <div class="card mb-4">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-calendar-check text-info me-2"></i>Appointment History
+                    <span class="badge bg-light text-dark ms-1">{{ appointments|length }}</span>
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-3">
+                {% if appointments %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-muted text-uppercase">
+                            <tr>
+                                <th>Date / Time</th>
+                                <th>Doctor</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                {% if session.get('role') in ('admin', 'doctor') %}
+                                <th class="text-end">Action</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for appt in appointments %}
+                            <tr>
+                                <td class="text-nowrap">{{ appt.scheduled_at }}</td>
+                                <td>{{ appt.doctor_name }}</td>
+                                <td>{{ appt.reason }}</td>
+                                <td>
+                                    {% if appt.status == 'Completed' %}
+                                        <span class="badge bg-success">Completed</span>
+                                    {% elif appt.status == 'Checked-In' %}
+                                        <span class="badge bg-info text-dark">Checked-In</span>
+                                    {% elif appt.status == 'Cancelled' %}
+                                        <span class="badge bg-secondary">Cancelled</span>
+                                    {% else %}
+                                        <span class="badge bg-primary">Scheduled</span>
+                                    {% endif %}
+                                </td>
+                                {% if session.get('role') in ('admin', 'doctor') %}
+                                <td class="text-end">
+                                    {% if appt.status in ('Scheduled', 'Checked-In') %}
+                                    <a href="{{ url_for('records', appointment_id=appt.appointment_id) }}"
+                                       class="btn btn-sm btn-outline-success">
+                                        Consult
+                                    </a>
+                                    {% else %}
+                                    <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No appointments recorded for this patient yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Medical Records -->
+        <div class="card mb-4">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-journal-medical text-success me-2"></i>Medical Records
+                    <span class="badge bg-light text-dark ms-1">{{ records|length }}</span>
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-3">
+                {% if records %}
+                    {% for rec in records %}
+                    <div class="border rounded p-3 {% if not loop.last %}mb-3{% endif %}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                            <div class="fw-bold text-dark">{{ rec.diagnosis }}</div>
+                            <div class="small text-muted">{{ rec.scheduled_at }} &middot; {{ rec.doctor_name }}</div>
+                        </div>
+                        {% if rec.vitals %}
+                        <div class="small mb-1">
+                            <span class="fw-semibold text-muted">Vitals:</span> {{ rec.vitals }}
+                        </div>
+                        {% endif %}
+                        {% if rec.clinical_notes %}
+                        <div class="small text-secondary">{{ rec.clinical_notes }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <p class="text-muted small mb-0">No medical records yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Prescriptions -->
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-capsule text-warning me-2"></i>Prescriptions
+                    <span class="badge bg-light text-dark ms-1">{{ prescriptions|length }}</span>
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-3">
+                {% if prescriptions %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-muted text-uppercase">
+                            <tr>
+                                <th>Medication</th>
+                                <th>Dosage Instructions</th>
+                                <th>Qty</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pr in prescriptions %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ pr.drug_name }}</div>
+                                    <div class="text-muted">{{ pr.dosage_form }}</div>
+                                </td>
+                                <td>{{ pr.dosage_instructions }}</td>
+                                <td>{{ pr.qty }}</td>
+                                <td>
+                                    {% if pr.status == 'Dispensed' %}
+                                        <span class="badge bg-success">Dispensed</span>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark">Pending</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0">No prescriptions issued for this patient yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Patients | WellSpring HIMS{% endblock %}
+{% block page_title %}Patient Registration & Directory{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Register Patient Form -->
+    {% if session.get('role') in ('admin', 'receptionist') %}
+    <div class="col-12 col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-person-plus-fill text-primary me-2"></i>Register New Patient
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <form method="POST" action="{{ url_for('patients') }}">
+                    <div class="mb-3">
+                        <label for="full_name" class="form-label small fw-semibold">Full Name *</label>
+                        <input type="text" class="form-control" id="full_name" name="full_name"
+                               placeholder="e.g. Chinedu Okafor" required>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label for="dob" class="form-label small fw-semibold">Date of Birth *</label>
+                            <input type="date" class="form-control" id="dob" name="dob" required>
+                        </div>
+                        <div class="col-5">
+                            <label for="gender" class="form-label small fw-semibold">Gender *</label>
+                            <select class="form-select" id="gender" name="gender" required>
+                                <option value="">Select</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label small fw-semibold">Phone Number *</label>
+                        <input type="text" class="form-control" id="phone" name="phone"
+                               placeholder="e.g. 08031234567" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="address" class="form-label small fw-semibold">Address</label>
+                        <textarea class="form-control" id="address" name="address" rows="2"
+                                  placeholder="Street, city, state"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-plus-circle me-1"></i> Register Patient
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Patient Directory Table -->
+    <div class="col-12 {% if session.get('role') in ('admin', 'receptionist') %}col-lg-8{% endif %}">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                    <h6 class="fw-bold mb-0">
+                        <i class="bi bi-people-fill text-primary me-2"></i>Registered Patients
+                        <span class="badge bg-light text-dark ms-1">{{ patients|length }}</span>
+                    </h6>
+
+                    <form method="GET" action="{{ url_for('patients') }}" class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm" name="q"
+                               value="{{ query }}" placeholder="Search name, ID, or phone">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+                        {% if query %}
+                        <a href="{{ url_for('patients') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+
+            <div class="card-body px-4 pb-4">
+                {% if patients %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted text-uppercase">
+                            <tr>
+                                <th>Patient ID</th>
+                                <th>Full Name</th>
+                                <th>Gender</th>
+                                <th>DOB</th>
+                                <th>Phone</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in patients %}
+                            <tr>
+                                <td><span class="badge bg-primary bg-opacity-10 text-primary">{{ p.patient_code }}</span></td>
+                                <td class="fw-semibold">
+                                    <a href="{{ url_for('patient_detail', patient_id=p.patient_id) }}"
+                                       class="text-decoration-none text-dark">
+                                        {{ p.full_name }}
+                                    </a>
+                                </td>
+                                <td class="small">{{ p.gender }}</td>
+                                <td class="small text-nowrap">{{ p.dob }}</td>
+                                <td class="small text-nowrap">{{ p.phone }}</td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{{ url_for('patient_detail', patient_id=p.patient_id) }}"
+                                       class="btn btn-sm btn-outline-primary">
+                                        View
+                                    </a>
+                                    {% if session.get('role') in ('admin', 'receptionist') %}
+                                    <a href="{{ url_for('appointments', patient_id=p.patient_id) }}"
+                                       class="btn btn-sm btn-outline-success">
+                                        Book
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-search fs-2 d-block mb-2"></i>
+                    {% if query %}
+                        No patients found matching "<strong>{{ query }}</strong>".
+                    {% else %}
+                        No patients registered yet.
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

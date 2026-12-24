@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}Appointments | WellSpring HIMS{% endblock %}
+{% block page_title %}Appointments & Scheduling{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Book Appointment Form -->
+    {% if session.get('role') in ('admin', 'receptionist') %}
+    <div class="col-12 col-lg-4">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <h6 class="fw-bold mb-0">
+                    <i class="bi bi-calendar-plus-fill text-primary me-2"></i>Book Appointment
+                </h6>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <form method="POST" action="{{ url_for('appointments') }}">
+                    <div class="mb-3">
+                        <label for="patient_id" class="form-label small fw-semibold">Patient *</label>
+                        <select class="form-select" id="patient_id" name="patient_id" required>
+                            <option value="">Select patient...</option>
+                            {% for p in patients %}
+                            <option value="{{ p.patient_id }}"
+                                    {% if selected_patient|string == p.patient_id|string %}selected{% endif %}>
+                                {{ p.full_name }} ({{ p.patient_code }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="doctor_id" class="form-label small fw-semibold">Doctor *</label>
+                        <select class="form-select" id="doctor_id" name="doctor_id" required>
+                            <option value="">Select doctor...</option>
+                            {% for d in doctors %}
+                            <option value="{{ d.user_id }}">{{ d.full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="scheduled_at" class="form-label small fw-semibold">Date & Time *</label>
+                        <input type="datetime-local" class="form-control" id="scheduled_at"
+                               name="scheduled_at" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="reason" class="form-label small fw-semibold">Reason for Visit *</label>
+                        <textarea class="form-control" id="reason" name="reason" rows="2"
+                                  placeholder="e.g. Fever and headache, routine check-up" required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                        <i class="bi bi-calendar-check me-1"></i> Book Appointment
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Appointments List -->
+    <div class="col-12 {% if session.get('role') in ('admin', 'receptionist') %}col-lg-8{% endif %}">
+        <div class="card">
+            <div class="card-header bg-white border-0 pt-3 px-4">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                    <h6 class="fw-bold mb-0">
+                        <i class="bi bi-calendar3 text-primary me-2"></i>All Appointments
+                        <span class="badge bg-light text-dark ms-1">{{ appointments|length }}</span>
+                    </h6>
+
+                    <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Filter appointments">
+                        <a href="{{ url_for('appointments') }}"
+                           class="btn {% if not status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                            All
+                        </a>
+                        {% for st in ('Scheduled', 'Checked-In', 'Completed', 'Cancelled') %}
+                        <a href="{{ url_for('appointments', status=st) }}"
+                           class="btn {% if status_filter == st %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                            {{ st }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body px-4 pb-4">
+                {% if appointments %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-muted text-uppercase">
+                            <tr>
+                                <th>Date / Time</th>
+                                <th>Patient</th>
+                                <th>Doctor</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                {% if session.get('role') in ('admin', 'receptionist', 'doctor') %}
+                                <th class="text-end">Actions</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for appt in appointments %}
+                            <tr>
+                                <td class="text-nowrap">{{ appt.scheduled_at }}</td>
+                                <td>
+                                    <a href="{{ url_for('patient_detail', patient_id=appt.patient_id) }}"
+                                       class="fw-semibold text-decoration-none text-dark">
+                                        {{ appt.patient_name }}
+                                    </a>
+                                    <div class="text-muted">{{ appt.patient_code }}</div>
+                                </td>
+                                <td class="text-nowrap">{{ appt.doctor_name }}</td>
+                                <td>{{ appt.reason }}</td>
+                                <td>
+                                    {% if appt.status == 'Completed' %}
+                                        <span class="badge bg-success">Completed</span>
+                                    {% elif appt.status == 'Checked-In' %}
+                                        <span class="badge bg-info text-dark">Checked-In</span>
+                                    {% elif appt.status == 'Cancelled' %}
+                                        <span class="badge bg-secondary">Cancelled</span>
+                                    {% else %}
+                                        <span class="badge bg-primary">Scheduled</span>
+                                    {% endif %}
+                                </td>
+
+                                {% if session.get('role') in ('admin', 'receptionist', 'doctor') %}
+                                <td class="text-end text-nowrap">
+                                    {% if appt.status == 'Scheduled' %}
+                                    <form method="POST"
+                                          action="{{ url_for('update_appointment_status', appointment_id=appt.appointment_id) }}"
+                                          class="d-inline">
+                                        <input type="hidden" name="status" value="Checked-In">
+                                        <button type="submit" class="btn btn-sm btn-outline-info">Check In</button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if appt.status in ('Scheduled', 'Checked-In') and session.get('role') in ('admin', 'doctor') %}
+                                    <a href="{{ url_for('records', appointment_id=appt.appointment_id) }}"
+                                       class="btn btn-sm btn-outline-success">
+                                        Consult
+                                    </a>
+                                    {% endif %}
+
+                                    {% if appt.status in ('Scheduled', 'Checked-In') %}
+                                    <form method="POST"
+                                          action="{{ url_for('update_appointment_status', appointment_id=appt.appointment_id) }}"
+                                          class="d-inline">
+                                        <input type="hidden" name="status" value="Cancelled">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                                    </form>
+                                    {% else %}
+                                    <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-calendar-x fs-2 d-block mb-2"></i>
+                    {% if status_filter %}
+                        No <strong>{{ status_filter }}</strong> appointments found.
+                    {% else %}
+                        No appointments booked yet.
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
